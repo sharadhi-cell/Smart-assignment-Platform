@@ -9,6 +9,8 @@ const sanitizeUser = (user) => ({
   role: user.role,
 });
 
+const isValidEmail = (email) => /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email);
+
 export const registerUser = async (req, res) => {
   try {
     const { name, email, password, role } = req.body;
@@ -17,7 +19,20 @@ export const registerUser = async (req, res) => {
       return res.status(400).json({ msg: "All fields are required" });
     }
 
-    const existingUser = await User.findOne({ email: email.toLowerCase() });
+    const normalizedEmail = typeof email === "string" ? email.trim().toLowerCase() : "";
+    if (!isValidEmail(normalizedEmail)) {
+      return res.status(400).json({ msg: "A valid email is required" });
+    }
+
+    if (typeof password !== "string" || password.length < 6) {
+      return res.status(400).json({ msg: "Password must be at least 6 characters" });
+    }
+
+    if (!["student", "teacher"].includes(role)) {
+      return res.status(400).json({ msg: "Role must be student or teacher" });
+    }
+
+    const existingUser = await User.findOne({ email: normalizedEmail });
     if (existingUser) {
       return res.status(400).json({ msg: "Email already exists" });
     }
@@ -25,7 +40,7 @@ export const registerUser = async (req, res) => {
     const hash = await bcrypt.hash(password, 10);
     const user = await User.create({
       name,
-      email,
+      email: normalizedEmail,
       password: hash,
       role,
     });
@@ -44,7 +59,16 @@ export const loginUser = async (req, res) => {
       return res.status(400).json({ msg: "Email and password are required" });
     }
 
-    const user = await User.findOne({ email: email.toLowerCase() });
+    const normalizedEmail = typeof email === "string" ? email.trim().toLowerCase() : "";
+    if (!isValidEmail(normalizedEmail)) {
+      return res.status(400).json({ msg: "A valid email is required" });
+    }
+
+    if (typeof password !== "string") {
+      return res.status(400).json({ msg: "Email and password are required" });
+    }
+
+    const user = await User.findOne({ email: normalizedEmail });
     if (!user) {
       return res.status(400).json({ msg: "User not found" });
     }

@@ -72,16 +72,25 @@ export const submitQuiz = async (req, res) => {
       return res.status(404).json({ msg: "Quiz not found" });
     }
 
+    if (answers.length !== quiz.questions.length) {
+      return res.status(400).json({ msg: "Answer count must match the number of questions" });
+    }
+
+    const answerIndices = answers.map(Number);
+    if (answerIndices.some((answer) => !Number.isInteger(answer) || answer < 0 || answer > 3)) {
+      return res.status(400).json({ msg: "Each answer must be an index between 0 and 3" });
+    }
+
     let score = 0;
     quiz.questions.forEach((question, index) => {
-      if (Number(answers[index]) === question.correctAnswer) {
+      if (answerIndices[index] === question.correctAnswer) {
         score += 1;
       }
     });
 
     const result = await QuizResult.findOneAndUpdate(
       { studentId: req.user.id, quizId },
-      { studentId: req.user.id, quizId, answers, score },
+      { studentId: req.user.id, quizId, answers: answerIndices, score },
       { new: true, upsert: true, runValidators: true }
     );
 

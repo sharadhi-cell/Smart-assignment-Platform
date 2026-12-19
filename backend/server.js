@@ -40,9 +40,25 @@ app.use((err, req, res, next) => {
 	return res.status(500).json({ msg: err.message || "Server error" });
 });
 
-mongoose
-	.connect(process.env.MONGO_URI)
-	.then(() => console.log("MongoDB Connected"))
-	.catch((err) => console.log(err));
+const startServer = async () => {
+	if (!process.env.MONGO_URI) {
+		console.error("MONGO_URI is required");
+		process.exit(1);
+	}
 
-app.listen(PORT, () => console.log(`Server running on ${PORT}`));
+	try {
+		await mongoose.connect(process.env.MONGO_URI);
+		console.log("MongoDB Connected");
+
+		mongoose.connection.on("error", (err) => {
+			console.error("MongoDB connection error:", err);
+		});
+
+		app.listen(PORT, () => console.log(`Server running on ${PORT}`));
+	} catch (err) {
+		console.error("Unable to connect to MongoDB:", err);
+		process.exit(1);
+	}
+};
+
+startServer();
